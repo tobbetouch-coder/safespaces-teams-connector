@@ -4,7 +4,7 @@ const { upsertRef, markWelcomed, getByAad, allaKanaler } = require("../store/ref
 const { sendCard } = require("../proactive/send");
 const { hanteraExecute } = require("../actions/execute");
 const { presentEvent } = require("../present/presentEvent");
-const { rollFörPerson, routing, allaPersoner, personFörAad } = require("../store/config");
+const { rollFörPerson, routing, personerFor, personFörAad } = require("../store/config");
 const { rendera } = require("../cards/render");
 const { inspelade } = require("../bridge/stub");
 const { uppdateraLägeskort } = require("../present/mustering");
@@ -17,7 +17,13 @@ const {
 
 // Demo-kund NoName. Måste matcha SITE/zonNyckel i scripts/seed.js, annars
 // hittar routing-uppslaget ingen rad.
-const SITE = process.env.DEMO_SITE ?? "noname-stockholm";
+// Kontoret heter Co-Ideation Office sedan 5 december 23:57, och
+// routing-raden heter `co-ideation-office`. Den gamla nyckeln
+// `noname-stockholm` finns inte längre: stod den kvar här hade riggen
+// slagit upp en site som inte finns, och boten hade svarat "ingen
+// routingrad" i stället för att skicka ett kort. Miljövariabeln går
+// fortfarande före.
+const SITE = process.env.DEMO_SITE ?? "co-ideation-office";
 const ZON = process.env.DEMO_ZON ?? "lobby";
 
 // Larmvarianterna. `clear` ligger med men behandlas särskilt i tolka().
@@ -119,7 +125,8 @@ class SafeSpacesBot extends TeamsActivityHandler {
         const { öppet } = await this.riggen();
         if (!öppet) await context.sendActivity("Inget pågående larm i zonen. Kör: simulera brandlarm");
         else {
-          const l = await läge(öppet.correlation_id, (await allaPersoner()).length);
+          // Förväntat antal = riggens plats, inte alla rader i tabellen.
+          const l = await läge(öppet.correlation_id, (await personerFor(SITE)).length);
           await uppdateraLägeskort(öppet.correlation_id);
           await context.sendActivity(`Läge för ${öppet.larm_id}: ${l.säkra} i säkerhet, ${l.hjälp.length} behöver hjälp, ${l.utanSvar} utan svar. Lägeskortet i kanalen är uppdaterat.`);
         }
@@ -260,7 +267,7 @@ class SafeSpacesBot extends TeamsActivityHandler {
         ? `${rutt.byggnad} · ${rutt.zonEtikett} (\`${SITE}\` / \`${zonNyckel}\`)`
         : `ingen routingrad för \`${SITE}\` — kör scripts/seed.js`;
       const rader = öppet ? await inspelade(öppet.correlation_id) : [];
-      const l = öppet ? await läge(öppet.correlation_id, (await allaPersoner()).length) : null;
+      const l = öppet ? await läge(öppet.correlation_id, (await personerFor(SITE)).length) : null;
       // Vaktläget hör till riggen: en demo som inte ger förlarm beror oftare
       // på att kameran är avslagen än på att något är trasigt.
       let vaktrad;

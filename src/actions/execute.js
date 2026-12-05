@@ -4,7 +4,7 @@
 //   dismiss, standdown) — rollgate:ade via authority-tabellen
 //   välkomstkortets test.larm — alltid tillåtet, går bara till en själv
 // Ett tryck sätter aldrig terminalläge. Faran över kommer via clear-eventet.
-const { rollFörPerson, fårGöra, routing, allaPersoner, personFörAad } = require("../store/config");
+const { rollFörPerson, fårGöra, routing, allaPersoner, personerFor, personFörAad } = require("../store/config");
 const { emitCommand } = require("../bridge/stub");
 const { statuskort, rendera, väljMall } = require("../cards/render");
 const { registrera, läge, hämtaLarm, eskaleraLarm, avblåsLarm } = require("../store/mustering");
@@ -313,7 +313,11 @@ async function hanteraExecute(context) {
  * deras larmkort — en in-place-uppdatering ger ingen notis, och poängen är notisen.
  */
 async function påminn(correlationId) {
-  const personer = await allaPersoner();
+  // Påminnelsen är ett utskick, och går därför på platsens mottagare.
+  // Eventet bär byggnaden; saknas eventet faller vi tillbaka på alla rader,
+  // som förut — en påminnelse som inte går ut alls är sämre än en för bred.
+  const event = await hämtaEvent(correlationId).catch(() => null);
+  const personer = event ? await personerFor(event.byggnad ?? event.site) : await allaPersoner();
   const l = await läge(correlationId, personer.length);
   const svarat = new Set(l.svarande);
   const kvar = personer.filter((p) => !svarat.has(p.aadObjectId));
@@ -335,7 +339,8 @@ async function påminn(correlationId) {
 /** Välkomstkortets testlarm: ett övningskort i den egna chatten, aldrig i kanalen. */
 async function testlarm(context, aad) {
   const p = aad ? await personFörAad(aad) : null;
-  const site = process.env.DEMO_SITE ?? "noname-stockholm";
+  // Se noten vid SITE i src/bot/bot.js.
+  const site = process.env.DEMO_SITE ?? "co-ideation-office";
   const rutt = await routing("COID", site);
   const data = byggData({
     correlationId: `test-${Date.now()}`, site, zone: rutt?.zonNyckel, test: true,

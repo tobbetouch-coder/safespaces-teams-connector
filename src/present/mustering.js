@@ -2,7 +2,7 @@
 // ingen automatisk tiovärdig uppdatering, den ligger efter SKYDD.
 const { CardFactory } = require("botbuilder");
 const { adapter } = require("../bot/adapter");
-const { routing, allaPersoner } = require("../store/config");
+const { routing, personerFor } = require("../store/config");
 const { getByChannel } = require("../store/refs");
 const { hämtaFörKorrelation, hämtaEvent, spara } = require("../store/cards");
 const { hämtaLarm } = require("../store/mustering");
@@ -24,7 +24,9 @@ async function uppdateraLägeskort(correlationId) {
   const kanalrad = rader.find((r) => r.rowKey === nyckel(rutt.channelId));
   const larm = await hämtaLarm(correlationId).catch(() => null);
   const data = byggData(event, rutt, larm);
-  const kort = await byggLägeskort(data, (await allaPersoner()).length);
+  // Förväntat antal = de som faktiskt fick kortet, alltså platsens egna.
+  // Räknade vi alla rader hade lägeskortet i Uniontown sagt "2 av 10".
+  const kort = await byggLägeskort(data, (await personerFor(event.byggnad ?? event.site)).length);
 
   await medBackoff(() => adapter.continueConversationAsync(process.env.MicrosoftAppId, ref, async (context) => {
     const aktivitet = { attachments: [CardFactory.adaptiveCard(kort)] };
