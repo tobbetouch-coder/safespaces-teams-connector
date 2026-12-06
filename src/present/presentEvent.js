@@ -4,7 +4,7 @@
 // Förlarmets kommandolager är oförändrat: Bekräfta och Avfärda är rollgate:ade.
 const { CardFactory } = require("botbuilder");
 const { adapter } = require("../bot/adapter");
-const { routing, rollerSomFår, personerIRoller, allaPersoner } = require("../store/config");
+const { routing, rollerSomFår, personerIRoller, mottagarurval } = require("../store/config");
 const { getByAad, getByChannel } = require("../store/refs");
 const { hämtaFörKorrelation, spara, sparaEvent } = require("../store/cards");
 const { läge, säkraLarm, avblåsLarm, hämtaLarm, mittSvar } = require("../store/mustering");
@@ -97,8 +97,16 @@ async function presentEvent(event) {
   }
 
   if (EVAKUERINGSLÄGEN.includes(mallNamn)) {
-    // Alla i zonen får musteringskortet. Ingen rollgrind — även medarbetare ska kunna svara.
-    const personer = await allaPersoner();
+    // Alla PÅ PLATSEN får musteringskortet. Ingen rollgrind — även
+    // medarbetare ska kunna svara — men en kollega i Sundsvall ska inte
+    // få ett personligt utrymningskort för ett larm i Uniontown.
+    // Urvalet görs på larmets byggnad, med routingens egen slugifiering.
+    const urval = await mottagarurval(event.byggnad ?? event.site);
+    const personer = urval.personer;
+    // Loggraden är hela poängen med BO-SS-TC1: "0 av 10" ska synas direkt
+    // när en plats glömts i membership, utan att någon läser tabellen.
+    console.log("presentEvent " + data.larmId + " " + urval.logg);
+    resultat.mottagarlogg = urval.logg;
     // Ovning och inrymning har egna mottagarkort; brandlarm far larm-mottagare.
     const mall = { ovning: "ovning", inrymning: "inrymning" }[mallNamn] ?? "larm-mottagare";
     for (const p of personer) {

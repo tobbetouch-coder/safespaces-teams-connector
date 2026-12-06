@@ -39,7 +39,8 @@ const MEDLEMMAR = [
 
 // SITE är rowKey i routing-tabellen. Ändras den måste seed.js köras om —
 // annars slår boten upp en site som inte finns och kortet går aldrig ut.
-const SITE = process.env.SITE ?? "noname-stockholm";
+// Se noten vid SITE i src/bot/bot.js: kontoret heter Co-Ideation Office.
+const SITE = process.env.SITE ?? "co-ideation-office";
 
 // Demons kuliss. Demo-kund NoName, beslut 8 okt 2026. Värdena är hämtade ur
 // MQTT-kontraktets avsnitt 5 (plats 1, NoName Stockholm, zon 01 Lobby = Pi 1),
