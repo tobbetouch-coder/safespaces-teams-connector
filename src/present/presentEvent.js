@@ -169,7 +169,14 @@ async function presentEvent(event) {
   return resultat;
 }
 
-const nyckel = (v) => String(v ?? "").replace(/[/\#?]/g, "_");
+// OBS: de fem syskonen (store/cards, store/idempotens, store/refs,
+// bridge/stub) skriver `[/\\#?]` och rensar alltså ÄVEN bakstreck. Här
+// stod `[/\#?]`, där bakstrecket åt sig självt som escape och klassen i
+// själva verket bara var `/ # ?`. Tecknet är borttaget så att koden säger
+// det den gör; att lägga TILL bakstrecket vore en beteendeändring (andra
+// RowKeys för värden som innehåller ett) och hör inte till den här ordern.
+// Flaggat i rapporten för TC1b.
+const nyckel = (v) => String(v ?? "").replace(/[/#?]/g, "_");
 
 function botText(data, antal, mallNamn) {
   const vad = mallNamn === "ovning" ? "Övningslarm" : "Brandlarm";
